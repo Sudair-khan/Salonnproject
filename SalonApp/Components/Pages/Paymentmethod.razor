@@ -1,0 +1,63 @@
+﻿@page "/Method"
+@inject Services.IServices.IPaymentService PaymentService
+@rendermode InteractiveServer
+<h3>Add Payment Method</h3>
+
+<div class="mb-3">
+	<label class="form-label">Payment Method Name</label>
+	<input class="form-control" @bind="methodName" placeholder="Enter method name" />
+</div>
+
+<button class="btn btn-primary" @onclick="AddMethod">Add Method</button>
+
+@if (message != null)
+{
+	<div class="alert alert-success mt-2">@message</div>
+}
+
+<h4 class="mt-4">All Payment Methods</h4>
+<ul>
+	@foreach (var method in allMethods)
+	{
+		<li>@method.PaymentMethodName </li>
+	}
+</ul>
+
+@code {
+	private string methodName;
+	private string message;
+	private List<Entities.PaymentMethodModel> allMethods = new();
+
+	protected override async Task OnInitializedAsync()
+	{
+		await LoadMethods();
+	}
+
+	private async Task AddMethod()
+	{
+		if (!string.IsNullOrWhiteSpace(methodName))
+		{
+			var method = new Entities.PaymentMethodModel
+			{
+				PaymentMethodName = methodName
+			};
+
+			bool result = await PaymentService.AddPaymentMethodAsync(method);
+			if (result)
+			{
+				message = $"Payment method '{methodName}' added successfully!";
+				methodName = string.Empty;
+				await LoadMethods();
+			}
+			else
+			{
+				message = "Failed to add payment method.";
+			}
+		}
+	}
+
+	private async Task LoadMethods()
+	{
+		allMethods = await PaymentService.GetAllPaymentMethodsAsync();
+	}
+}

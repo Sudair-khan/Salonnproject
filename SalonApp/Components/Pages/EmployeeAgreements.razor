@@ -1,0 +1,102 @@
+﻿@page "/employee-agreements"
+
+<h3 class="text-center mb-4">Employee Agreement Form</h3>
+
+<div class="card shadow-sm p-4">
+    <form>
+        <!-- Employee Info -->
+      
+            
+
+        <div class="mb-3">
+            <label for="employmenttype" class="form-label">Employeement Type</label>
+            <select id=employmenttype" class="form-select">
+                <option value="">Select Employeement Type</option>
+                <option>Monthly</option>
+                <option>Daily</option>
+                <option>Hourly</option>
+       
+            </select>
+        </div>
+
+
+
+        <div class="col-md-6">
+            <label for="bs" class="form-label">Basic Salary</label>
+            <input type="text" id="bs" class="form-control" placeholder="Enter The Basic Salary" />
+        </div>
+
+      
+            <div class="col-md-6">
+                <label for="employeeName" class="form-label">Commision</label>
+                <input type="text" id="employeeName" class="form-control" placeholder="Enter the Comissions percentage" />
+            </div>
+
+
+
+        <!-- Working Hours -->
+        <div class="mb-3">
+            <label for="workingHours" class="form-label">Daily Working Hours</label>
+            <select id="workingHours" class="form-select">
+                <option value="">Select Hours</option>
+                <option>4 Hours/Day</option>
+                <option>5 Hours/Day</option>
+                <option>6 Hours/Day</option>
+                <option>7 Hours/Day</option>
+                <option>8 Hours/Day</option>
+                <option>9 Hours/Day</option>
+                <option>10 Hours/Day</option>
+                <option>11 Hours/Day</option>
+                <option>12 Hours/Day</option>
+                <option>Full Day</option>
+            </select>
+        </div>
+
+        <!-- Maximum Days Off -->
+        <div class="mb-3">
+            <label for="daysOff" class="form-label">Maximum Days Off per Month</label>
+            <select id="daysOff" class="form-select">
+                <option value="">Select Days Off</option>
+                <option>0 Days</option>
+                <option>1 Day</option>
+                <option>2 Days</option>
+                <option>3 Days</option>
+                <option>4 Days</option>
+                <option>5 Days</option>
+                <option>6 Days</option>
+                <option>7 Days</option>
+                <option>8 Days</option>
+                <option>9 Days</option>
+            </select>
+        </div>
+
+        <!-- Shift -->
+        <div class="mb-3">
+            <label for="shift" class="form-label">Shift</label>
+            <select id="shift" class="form-select">
+                <option value="">Select Shift</option>
+                <option>Morning</option>
+                <option>Evening</option>
+                <option>Full Day</option>
+            </select>
+        </div>
+
+        <!-- Payment Mode -->
+        <div class="mb-3">
+            <label class="form-label">Payment Mode</label>
+            <div class="form-check">
+                <input class="form-check-input" type="radio" id="monthly" />
+                <label class="form-check-label" for="monthly">Monthly</label>
+            </div>
+            <div class="form-check">
+                <input class="form-check-input" type="radio" id="Daily" />
+                <label class="form-check-label" for="Daily">Daily</label>
+            </div>
+        </div>
+
+        
+        
+        <!-- Submit Button -->
+        <button type="submit" class="btn btn-primary mt-3">Save Agreement</button>
+    </form>
+</div>

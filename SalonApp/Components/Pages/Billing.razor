@@ -1,0 +1,257 @@
+﻿@page "/billing"
+@layout FrontLayout
+@rendermode InteractiveServer
+@inject ICategory CategoryService
+@inject ISubCategory SubCategoryService
+@inject IEmployeeService EmployeeService
+@inject IPaymentService PaymentService
+@inject IInvoiceService InvoiceService
+@inject IJSRuntime JS
+
+@using DAL
+@using Entities
+
+<div class="container-fluid">
+    <div class="row">
+
+        <!-- LEFT SIDE (70%) : SERVICES -->
+        <div class="col-md-8">
+            <h5 class="mb-3">Price List</h5>
+
+            @if (!SavedItems.Any())
+            {
+                <p>No services available.</p>
+            }
+            else
+            {
+                <div class="row g-2">
+                    @foreach (var item in SavedItems)
+                    {
+                        <div class="col-md-3 col-sm-6">
+                            <div class="card shadow-sm text-center"
+                                 style="background-color:@item.CardColor; border-radius:10px; cursor:pointer;"
+                                 @onclick="() => AddToBill(item)">
+                                <div class="card-body p-2">
+                                    <p class="small mb-1">@item.CategoryName</p>
+                                    <p class="small mb-1">@item.ServiceName</p>
+                                    <p class="small mb-1">@item.Gender / @item.AgeGroup</p>
+                                    <p class="fw-bold mb-0">Rs @item.Price</p>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <!-- RIGHT SIDE (30%) : BILL -->
+        <div class="col-md-4 position-fixed end-0">
+            <div class="card shadow">
+                <div class="card-body min-vh-100">
+
+                    <h5 class="mb-3">Billing</h5>
+
+                    <!-- EMPLOYEE DROPDOWN -->
+                    <select class="form-select mb-2" @bind="SelectedEmployeeId">
+                        <option value="0">-- Select Employee --</option>
+                        @foreach (var emp in Employees)
+                        {
+                            <option value="@emp.EmployeeId">@emp.FirstName @emp.LastName</option>
+                        }
+                    </select>
+
+                    <!-- BILL ITEMS -->
+                    @if (!BillList.Any())
+                    {
+                        <p class="text-muted">No service selected.</p>
+                    }
+                    else
+                    {
+                        <table class="table table-bordered table-sm mt-2">
+                            <thead>
+                                <tr>
+                                    <th>Service</th>
+                                    <th>Price</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var b in BillList)
+                                {
+                                    <tr>
+                                        <td>@b.ServiceName</td>
+                                        <td>Rs @b.Price</td>
+                                        <td>
+                                            <button class="btn btn-danger btn-sm"
+                                                    @onclick="() => ConfirmDelete(b)">
+                                                X
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+
+                        <h6 class="mt-2">
+                            Total: Rs @BillList.Sum(x => x.Price)
+                        </h6>
+                    }
+
+                    <!-- PAYMENT MODE -->
+                    <h6 class="mt-3">Payment Mode</h6>
+                    <select class="form-select" @bind="SelectedPaymentMethodId">
+                        <option value="0">-- Select Payment Method --</option>
+                        @foreach (var c in allMethods)
+                        {
+                            <option value="@c.Pk_PaymentMethodId">@c.PaymentMethodName</option>
+                        }
+                    </select>
+
+                    <!-- COMPLETE BILL BUTTON -->
+                    <button class="btn btn-primary mt-3 w-100" @onclick="CompileBillAsync">Complete Billing</button>
+
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+@code {
+    private List<SavedItem> SavedItems = new();
+    private List<SavedItem> BillList = new();
+    private List<EmployeeModel> Employees = new();
+    private List<PaymentMethodModel> allMethods = new();
+    private List<SalonRateListModel> SalonRateList = new();
+
+    private int SelectedEmployeeId;
+    private int SelectedPaymentMethodId;
+    private static readonly Random _random = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        allMethods = await PaymentService.GetAllPaymentMethodsAsync();
+        Employees = await EmployeeService.GetAllEmployeesAsync();
+        SalonRateList = await SalonRateListDAL.GetSalonRatesBySalonIdAsync(1);
+
+        var categories = await CategoryService.GetAllCategoriesAsync();
+        var subCategoriesDict = new Dictionary<int, List<SubCategoryModel>>();
+
+        foreach (var c in categories)
+        {
+            subCategoriesDict[c.CategoryId] =
+                await SubCategoryService.GetSubCategoriesByCategoryIdAsync(c.CategoryId)
+                ?? new List<SubCategoryModel>();
+        }
+
+        foreach (var rate in SalonRateList)
+        {
+            var subName = subCategoriesDict.ContainsKey(rate.CategoryId)
+                ? subCategoriesDict[rate.CategoryId]
+                    .FirstOrDefault(s => s.SubCategoryId == rate.SubCategoryId)?.ServiceName ?? ""
+                : "";
+
+            var catName = categories
+                .FirstOrDefault(c => c.CategoryId == rate.CategoryId)?.CategoryName ?? "";
+
+            // ✅ Use SalonRateId for FK
+            SavedItems.Add(new SavedItem
+            {
+                ServiceId = rate.SalonRateId,
+                CategoryName = catName,
+                ServiceName = subName,
+                Gender = rate.GenderType,
+                AgeGroup = rate.AgeGroup,
+                Price = rate.CustomPrice,
+                CardColor = GetLightColor()
+            });
+        }
+    }
+
+    private void AddToBill(SavedItem item)
+    {
+        BillList.Add(new SavedItem
+        {
+            ServiceId = item.ServiceId, // ✅ correct FK
+            ServiceName = item.ServiceName,
+            Price = item.Price
+        });
+    }
+
+    private async Task ConfirmDelete(SavedItem item)
+    {
+        if (await JS.InvokeAsync<bool>("confirm", "Remove this service?"))
+        {
+            BillList.Remove(item);
+        }
+    }
+
+    private async Task CompileBillAsync()
+    {
+        // Check FK integrity
+        if (!BillList.Any())
+        {
+            await JS.InvokeVoidAsync("alert", "Please select at least one service!");
+            return;
+        }
+
+        if (!Employees.Any(e => e.EmployeeId == SelectedEmployeeId))
+        {
+            await JS.InvokeVoidAsync("alert", "Selected employee does not exist!");
+            return;
+        }
+
+        if (!allMethods.Any(p => p.Pk_PaymentMethodId == SelectedPaymentMethodId))
+        {
+            await JS.InvokeVoidAsync("alert", "Selected payment method does not exist!");
+            return;
+        }
+
+        if (BillList.Any(b => !SalonRateList.Any(s => s.SalonRateId == b.ServiceId)))
+        {
+            await JS.InvokeVoidAsync("alert", "One or more services do not exist!");
+            return;
+        }
+
+        var invoice = new Invoice
+        {
+            InvoiceId = Guid.NewGuid().ToString(),
+            EmployeeId = SelectedEmployeeId,
+            PaymentMethodId = SelectedPaymentMethodId,
+            DateAndTime = DateTime.Now,
+            TotalAmount = BillList.Sum(x => x.Price)
+        };
+
+        var serviceIds = BillList.Select(x => x.ServiceId).ToList();
+
+        try
+        {
+            await InvoiceService.SaveCompleteBillAsync(invoice, serviceIds);
+            await JS.InvokeVoidAsync("alert", "Billing saved successfully!");
+            BillList.Clear();
+            SelectedEmployeeId = 0;
+            SelectedPaymentMethodId = 0;
+        }
+        catch (Exception ex)
+        {
+            await JS.InvokeVoidAsync("alert", $"Error saving billing: {ex.Message}");
+        }
+    }
+
+    private string GetLightColor()
+    {
+        var colors = new[] { "#ffe6e6", "#e6ffe6", "#e6f0ff", "#fff0e6" };
+        return colors[_random.Next(colors.Length)];
+    }
+
+    public class SavedItem
+    {
+        public int ServiceId { get; set; } 
+        public string CategoryName { get; set; } = "";
+        public string ServiceName { get; set; } = "";
+        public string? Gender { get; set; }
+        public string? AgeGroup { get; set; }
+        public decimal Price { get; set; }
+        public string CardColor { get; set; } = "#ddd";
+    }
+}

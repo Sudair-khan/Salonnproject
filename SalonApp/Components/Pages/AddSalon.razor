@@ -1,0 +1,210 @@
+﻿@page "/addsalon"
+@rendermode InteractiveServer
+@inject ISalonServices salonService
+@inject IJSRuntime JS
+
+
+@if (isEditMode && salon != null)
+{
+    
+    <table class="table table-bordered">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Type</th>
+                <th>City</th>
+                <th>Area</th>
+                <th>Location</th>
+                <th>Phone Number</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>@salon.SalonName</td>
+                <td>@salon.SalonType</td>
+                <td>@salon.City</td>
+                <td>@salon.Area</td>
+                <td>@salon.Location</td>
+                <td>@salon.PhoneNumber</td>
+                <td>
+                    <button class="btn btn-primary btn-sm"
+                            data-bs-toggle="modal" data-bs-target="#salonModal"
+                            @onclick="() => EditSalon(salon)">
+                        Edit
+                    </button>
+
+                    <button class="btn btn-danger btn-sm"
+                            @onclick="() => ConfirmDelete(salon.SalonId)">
+                        Delete
+                    </button>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+}
+else
+{
+    <!-- Add Salon -->
+    <EditForm Model="salon" OnValidSubmit="SaveSalon">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="p-4 border rounded shadow-sm bg-white">
+
+            <div class="mb-3">
+                <InputText class="form-control" @bind-Value="salon.SalonName" placeholder="Enter Salon Name" />
+            </div>
+
+            <div class="mb-3">
+                <InputText class="form-control" @bind-Value="salon.SalonType" placeholder="Enter Salon Type" />
+            </div>
+
+            <div class="mb-3">
+                <InputText class="form-control" @bind-Value="salon.City" placeholder="Enter City" />
+            </div>
+
+            <div class="mb-3">
+                <InputText class="form-control" @bind-Value="salon.Area" placeholder="Enter Area" />
+            </div>
+
+            <div class="mb-3">
+                <InputText class="form-control" @bind-Value="salon.Location" placeholder="Enter Location" />
+            </div>
+
+            <div class="mb-3">
+                <InputText class="form-control" @bind-Value="salon.PhoneNumber" placeholder="Enter Phone Number" />
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100">Save Salon</button>
+
+            @if (!string.IsNullOrEmpty(message))
+            {
+                <div class="alert alert-info mt-3">@message</div>
+            }
+        </div>
+    </EditForm>
+}
+
+<!-- EDIT MODAL -->
+<div class="modal fade" id="salonModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Edit Salon</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+
+            <div class="modal-body">
+                <EditForm Model="salon" OnValidSubmit="SaveSalon">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary />
+
+                    <div class="mb-3">
+                        <InputText class="form-control" @bind-Value="salon.SalonName" />
+                    </div>
+
+                    <div class="mb-3">
+                        <InputText class="form-control" @bind-Value="salon.SalonType" />
+                    </div>
+
+                    <div class="mb-3">
+                        <InputText class="form-control" @bind-Value="salon.City" />
+                    </div>
+
+                    <div class="mb-3">
+                        <InputText class="form-control" @bind-Value="salon.Area" />
+                    </div>
+
+                    <div class="mb-3">
+                        <InputText class="form-control" @bind-Value="salon.Location" />
+                    </div>
+
+                    <div class="mb-3">
+                        <InputText class="form-control" @bind-Value="salon.PhoneNumber" />
+                    </div>
+
+                    <button type="submit" class="btn btn-warning w-100">Update Salon</button>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private SalonModel salon = new();
+    private string message = "";
+    private bool isEditMode = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSalon();
+    }
+
+    private async Task LoadSalon()
+    {
+        var salons = await salonService.GetAllSalonsAsync();
+
+        if (salons.Count > 0)
+        {
+            salon = salons[0];
+            isEditMode = true;
+        }
+        else
+        {
+            salon = new SalonModel();
+            isEditMode = false;
+        }
+    }
+
+    private void EditSalon(SalonModel s)
+    {
+        salon = s;
+    }
+
+    private async Task ConfirmDelete(int id)
+    {
+        bool ok = await JS.InvokeAsync<bool>("confirm", "Are you sure you want to delete this salon?");
+        if (ok)
+        {
+            await DeleteSalon(id);
+        }
+    }
+
+    private async Task DeleteSalon(int id)
+    {
+        bool result = await salonService.DeleteSalonAsync(id);
+
+        if (result)
+        {
+            message = "Salon deleted successfully!";
+
+           
+            await LoadSalon();
+        }
+        else
+        {
+            message = "Failed to delete salon!";
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task SaveSalon()
+    {
+        bool result;
+
+        if (isEditMode == false)
+        {
+            result = await salonService.AddSalonAsync(salon);
+            message = result ? "Salon added!" : "Add failed!";
+        }
+        else
+        {
+            result = await salonService.UpdateSalonAsync(salon);
+            message = result ? "Salon updated!" : "Update failed!";
+        }
+
+        await LoadSalon();
+    }
+}

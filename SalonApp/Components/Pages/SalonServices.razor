@@ -1,0 +1,211 @@
+﻿@* @page "/rate"
+@rendermode InteractiveServer
+
+@inject ISalonRateList SalonRateService
+@inject ISubCategory SubCategoryService
+@inject ICategory CategoryService
+@inject IJSRuntime JS
+
+<h3 class="text-center mb-3">Salon Rates</h3>
+
+<button class="btn btn-primary mb-3" data-bs-toggle="modal" data-bs-target="#rateModal" @onclick="AddNewRate">
+    Add New Rate
+</button>
+
+@if (rates == null)
+{
+    <p>Loading...</p>
+}
+else if (rates.Count == 0)
+{
+    <div class="alert alert-warning text-center">No rates found.</div>
+}
+else
+{
+    <table class="table table-bordered table-striped">
+        <thead class="table-dark">
+            <tr>
+                <th>Category</th>
+                <th>Service</th>
+                <th>Gender</th>
+                <th>Age Group</th>
+                <th>Price</th>
+                <th>Active</th>
+                <th style="width:180px">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var r in rates)
+            {
+                <tr>
+                    <td>@r.CategoryId</td>
+                    <td>@r.SubCategoryId</td>
+                    <td>@r.GenderType</td>
+                    <td>@r.AgeGroup</td>
+                    <td>@r.CustomPrice</td>
+                    <td>@r.IsActive</td>
+                    <td>
+                        <button class="btn btn-warning btn-sm me-2" data-bs-toggle="modal" data-bs-target="#rateModal" @onclick="() => EditRate(r)">Edit</button>
+                        <button class="btn btn-danger btn-sm" @onclick="() => ConfirmDelete(r.SalonRateId)">Delete</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+<!-- Modal -->
+<div class="modal fade" id="rateModal" data-bs-backdrop="static" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">@((currentRate?.SalonRateId ?? 0) == 0 ? "Add Rate" : "Edit Rate")</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <EditForm Model="currentRate" OnValidSubmit="SaveRate">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary />
+
+                    <div class="mb-3">
+                        <label>Category</label>
+                        <select class="form-control" @bind="SelectedCategoryId">
+                            <option value="0">-- Select Category --</option>
+                            @foreach (var c in categories)
+                            {
+                                <option value="@c.CategoryId">@c.CategoryName</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label>Service</label>
+                        <select class="form-control" @bind="currentRate.SubCategoryId">
+                            <option value="0">-- Select Service --</option>
+                            @foreach (var s in subCategories)
+                            {
+                                <option value="@s.SubCategoryId">@s.ServiceName</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label>Gender</label>
+                        <select class="form-control" @bind="currentRate.GenderType">
+                            <option value="">-- Select Gender --</option>
+                            <option>Male</option>
+                            <option>Female</option>
+                            <option>Other</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label>Age Group</label>
+                        <select class="form-control" @bind="currentRate.AgeGroup">
+                            <option value="">-- Select Age Group --</option>
+                            <option>Child</option>
+                            <option>Teen</option>
+                            <option>Adult</option>
+                            <option>Senior</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label>Price</label>
+                        <InputNumber class="form-control" @bind-Value="currentRate.CustomPrice" />
+                    </div>
+
+                    <div class="form-check mb-3">
+                        <InputCheckbox class="form-check-input" @bind-Value="currentRate.IsActive" />
+                        <label class="form-check-label">Active</label>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100">@((currentRate?.SalonRateId ?? 0) == 0 ? "Save" : "Update")</button>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<SalonRateListModel> rates = new();
+    private List<CategoryModel> categories = new();
+    private List<SubCategoryModel> subCategories = new();
+    private SalonRateListModel currentRate = new();
+
+    private int SelectedCategoryId
+    {
+        get => currentRate.CategoryId;
+        set
+        {
+            if (currentRate.CategoryId != value)
+            {
+                currentRate.CategoryId = value;
+                LoadSubCategories(value);
+            }
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        categories = await CategoryService.GetAllCategoriesAsync();
+        rates = await SalonRateService.GetSalonRatesBySalonIdAsync(1);
+    }
+
+    private async void LoadSubCategories(int categoryId)
+    {
+        subCategories.Clear();
+        if (categoryId != 0)
+        {
+            subCategories = await SubCategoryService.GetSubCategoriesByCategoryIdAsync(categoryId);
+        }
+        currentRate.SubCategoryId = 0;
+        StateHasChanged();
+    }
+
+    private void AddNewRate()
+    {
+        currentRate = new SalonRateListModel { IsActive = true, SalonId = 1 };
+        subCategories.Clear();
+    }
+
+    private void EditRate(SalonRateListModel rate)
+    {
+        currentRate = new SalonRateListModel
+        {
+            SalonRateId = rate.SalonRateId,
+            SalonId = rate.SalonId,
+            CategoryId = rate.CategoryId,
+            SubCategoryId = rate.SubCategoryId,
+            GenderType = rate.GenderType,
+            AgeGroup = rate.AgeGroup,
+            CustomPrice = rate.CustomPrice,
+            IsActive = rate.IsActive
+        };
+        SelectedCategoryId = rate.CategoryId;
+    }
+
+    private async Task SaveRate()
+    {
+        bool result;
+        if (currentRate.SalonRateId == 0)
+            result = await SalonRateService.AddSalonRateAsync(currentRate);
+        else
+            result = await SalonRateService.UpdateSalonRateAsync(currentRate);
+
+        if (result)
+        {
+            rates = await SalonRateService.GetSalonRatesBySalonIdAsync(1);
+        }
+    }
+
+    private async Task ConfirmDelete(int rateId)
+    {
+        bool confirmed = await JS.InvokeAsync<bool>("confirm", "Are you sure?");
+        if (confirmed)
+        {
+            await SalonRateService.DeleteSalonRateAsync(rateId);
+            rates = await SalonRateService.GetSalonRatesBySalonIdAsync(1);
+        }
+    }
+} *@
